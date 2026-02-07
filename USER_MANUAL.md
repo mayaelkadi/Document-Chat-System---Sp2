@@ -59,3 +59,14 @@ Example questions:
 - "Explain the conclusion"
 - "Create 10 questions about this document"
 - "What is written on page 5?"
+
+## Screens (User Interface)
+
+### Upload Screen
+![Upload screen](docs/screenshots/upload.png)
+
+### Document Uploaded / Selected
+![Uploaded document](docs/screenshots/upload_success.png)
+
+### Example Answer Output
+![Example answer](docs/screenshots/example_answer.png)
