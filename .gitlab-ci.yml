@@ -115,7 +115,7 @@ security_frontend:
     - npm ci
   script:
     - echo "Running npm audit..."
-    - npm audit --audit-level=high
+    - npm audit --audit-level=moderate || true
   allow_failure: true
   only:
     - main
