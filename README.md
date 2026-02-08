@@ -1,229 +1,291 @@
-# Document Chatbot
+# Document Chat System
 
-A complete RAG (Retrieval-Augmented Generation) system with a chatbot interface. Users can upload documents (PDF, DOC, DOCX) and interact with them through a conversational interface powered by Google Gemini 2.0 Flash.
-
-**Created by: Aylin Kars**
-
-## Quick Start
-
-1. **Backend Setup:**
-   ```bash
-   cd backend
-   pip install -r requirements.txt
-   # Create .env file with GOOGLE_API_KEY
-   python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
-   ```
-
-2. **Frontend Setup:**
-   ```bash
-   cd frontend
-   npm install
-   npm start
-   ```
-
-3. **Access:**
-   - Frontend: http://localhost:3000
-   - Backend API: http://127.0.0.1:8000
-
-**Windows Users:** Use `START_BACKEND.bat` and `START_FRONTEND.bat` for easier startup.
+A multi-user document chatbot powered by RAG (Retrieval-Augmented Generation). Users can create projects, upload multiple PDFs, and interact with them through a conversational interface.
 
 ## Features
 
-- 📄 **Document Upload**: Support for PDF, DOC, and DOCX files
-- 🔍 **Vector Search**: ChromaDB for efficient semantic search
-- 🤖 **Smart Chatbot**: Ask questions and get answers based on your documents
-- ⚡ **FastAPI Backend**: High-performance async API
-- ⚛️ **React Frontend**: Modern, responsive UI
-- 📄 **Page-specific Queries**: Ask about specific pages (e.g., "what is on page 5")
-- 💬 **ChatGPT-like Interface**: Natural conversation support
-- 🧠 **Gemini 2.0 Flash**: Powered by Google's Gemini AI for intelligent responses
-- 🔄 **Smart Query Processing**: Automatic query preprocessing for better document retrieval
-- 📚 **Multi-document Support**: Process and query multiple documents
-- 🌐 **English-only Responses**: All responses are in English for consistency
-- 🎯 **Document Filtering**: Each conversation is tied to a specific document
+**Core Functionality**
+- Multi-user authentication (simple username-based)
+- Project-based document organization
+- Bulk PDF/DOC/DOCX upload
+- Intelligent RAG across all documents in a project
+- Source attribution with page numbers
+- ChatGPT-style dark theme interface
+
+**Technical Stack**
+- Backend: FastAPI, ChromaDB, SQLAlchemy, Google Gemini 2.0
+- Frontend: React, Axios
+- Storage: SQLite database, ChromaDB vector store
+- Deployment: Docker Compose
+
+## Quick Start
+
+### Prerequisites
+
+- Docker and Docker Compose installed
+- Google Gemini API key ([Get one here](https://makersuite.google.com/app/apikey))
+- OpenAI API key (optional, for better embeddings)
+
+### Setup
+
+1. Clone the repository:
+```bash
+git clone https://gitlab.fit.cvut.cz/karsayli/sp2.git
+cd sp2
+```
+
+2. Create `.env` file in the root directory:
+```bash
+GOOGLE_API_KEY=your_google_api_key_here
+OPENAI_API_KEY=your_openai_api_key_here  # Optional
+```
+
+3. Start the application:
+```bash
+docker-compose up -d --build
+```
+
+4. Access the application:
+- Frontend: http://localhost
+- Backend API: http://localhost:8000
+- API Docs: http://localhost:8000/docs
+
+### First Time Use
+
+1. Navigate to http://localhost
+2. Enter any username to login (no password required)
+3. Click "New Project" to create a project
+4. Upload multiple PDFs when creating the project
+5. Wait for processing (progress shown in UI)
+6. Start asking questions about your documents
+
+## Usage
+
+### Managing Projects
+
+**Create Project:**
+- Click "New Project" button
+- Enter project name and description
+- Upload multiple PDF/DOC/DOCX files
+- Files are processed and indexed automatically
+
+**Chat with Documents:**
+- Select a project from the list
+- Ask questions in natural language
+- System searches all documents in the project
+- Responses include source references with page numbers
+- Click source badges to view PDF at specific pages
+
+**View Documents:**
+- Double-click any document in the sidebar to view
+- Click source badges in chat to jump to relevant pages
+- Press ESC or click outside to close viewer
+
+### Migration
+
+If you have existing documents from the old system:
+
+```bash
+docker-compose exec backend python -m app.migrations.migrate_existing_documents
+```
+
+This creates a "Guest" user and "Default Project" with your existing documents.
 
 ## Project Structure
 
 ```
 .
-├── backend/           # FastAPI backend
+├── backend/
 │   ├── app/
-│   │   ├── main.py
+│   │   ├── main.py                    # FastAPI application
 │   │   ├── models/
+│   │   │   ├── database.py            # SQLAlchemy config
+│   │   │   ├── tables.py              # Database models
+│   │   │   └── schemas.py             # Pydantic schemas
 │   │   ├── routers/
-│   │   └── services/
-│   └── requirements.txt
-├── frontend/          # React frontend
+│   │   │   ├── auth.py                # Authentication endpoints
+│   │   │   ├── projects.py            # Project CRUD
+│   │   │   ├── documents.py           # Document serving
+│   │   │   ├── chat.py                # Chat endpoints
+│   │   │   └── imports.py             # External imports
+│   │   ├── services/
+│   │   │   ├── document_processor.py  # PDF processing & embeddings
+│   │   │   ├── rag_service.py         # RAG logic
+│   │   │   └── import_service.py      # Import orchestration
+│   │   └── migrations/
+│   │       └── migrate_existing_documents.py
+│   ├── data/                          # SQLite database
+│   ├── uploads/                       # Uploaded files
+│   ├── chroma_db/                     # Vector database
+│   ├── requirements.txt
+│   └── Dockerfile
+├── frontend/
 │   ├── src/
-│   ├── public/
-│   └── package.json
+│   │   ├── App.js                     # Main routing
+│   │   └── components/
+│   │       ├── Login.js               # Login page
+│   │       ├── ProjectList.js         # Project selection
+│   │       ├── ProjectWorkspace.js    # Chat interface
+│   │       └── PDFViewer.js           # PDF viewer modal
+│   ├── package.json
+│   ├── Dockerfile
+│   └── nginx.conf
+├── docker-compose.yml
 └── README.md
 ```
 
-## Setup Instructions
-
-### Backend Setup
-
-1. Navigate to the backend directory:
-```bash
-cd backend
-```
-
-2. Create a virtual environment (recommended):
-```bash
-python -m venv venv
-# On Windows:
-venv\Scripts\activate
-# On Mac/Linux:
-source venv/bin/activate
-```
-
-3. Install dependencies:
-```bash
-pip install -r requirements.txt
-```
-
-4. Set up API keys (create a `.env` file in the `backend/` directory):
-```bash
-# Create .env file in backend/ directory
-GOOGLE_API_KEY=your-google-api-key-here
-OPENAI_API_KEY=your-openai-api-key-here  # Optional, for embeddings
-```
-
-**API Keys:**
-- **GOOGLE_API_KEY** (Required): Required for Gemini 2.0 Flash chat responses. Get it from [Google AI Studio](https://makersuite.google.com/app/apikey)
-- **OPENAI_API_KEY** (Optional): For better embeddings. If not set, sentence-transformers will be used as fallback.
-
-**Note**: The system requires at least one API key. Google API key is recommended for chat functionality.
-
-5. Run the backend server:
-
-**Windows:**
-```bash
-# Option 1: Use the batch file
-START_BACKEND.bat
-
-# Option 2: Manual start
-cd backend
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
-```
-
-**Mac/Linux:**
-```bash
-cd backend
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
-```
-
-The API will be available at `http://127.0.0.1:8000`
-
-**Quick Start:**
-- Health check: `http://127.0.0.1:8000/api/health`
-- API status: `http://127.0.0.1:8000/`
-
-### Frontend Setup
-
-1. Navigate to the frontend directory:
-```bash
-cd frontend
-```
-
-2. Install dependencies:
-```bash
-npm install
-```
-
-3. Start the development server:
-
-**Windows:**
-```bash
-# Option 1: Use the batch file
-START_FRONTEND.bat
-
-# Option 2: Manual start
-npm start
-```
-
-**Mac/Linux:**
-```bash
-npm start
-```
-
-The frontend will be available at `http://localhost:3000`
-
-## Usage
-
-1. **Start Backend**: Run the backend server (see Setup Instructions above)
-2. **Start Frontend**: Run the frontend server in a separate terminal
-3. **Upload a Document**: Click the "Upload Document" button and select a PDF, DOC, or DOCX file
-4. **Wait for Processing**: The document will be processed and indexed (this may take a moment)
-5. **Start Chatting**: Type questions about your document in the chat interface
-6. **Get Answers**: The system will retrieve relevant information from your document and generate intelligent responses using Gemini AI
-
-### Example Queries
-
-- "What does the PDF say?"
-- "Summarize the document"
-- "What is on page 5?"
-- "Create 10 questions about this document"
-- "What are the main topics?"
-
 ## API Endpoints
 
-### Documents
-- `POST /api/documents/upload` - Upload and process a document
-- `GET /api/documents/list` - List processed documents
+### Authentication
+- `POST /api/auth/login` - Login with username
+- `POST /api/auth/logout` - Destroy session
+- `GET /api/auth/me` - Get current user info
+
+### Projects
+- `GET /api/projects/` - List user's projects
+- `POST /api/projects/` - Create project (supports bulk upload)
+- `GET /api/projects/{id}` - Get project details
 
 ### Chat
-- `POST /api/chat/` - Send a chat message
-- `GET /api/chat/conversation/{conversation_id}` - Get conversation history
+- `POST /api/chat/` - Send message (searches all docs in project)
+- `GET /api/chat/conversation/{id}` - Get conversation history
 
-## Technologies Used
+### Documents
+- `GET /api/documents/{id}/file` - Serve document file
+- `GET /api/documents/list` - List all documents
 
-### Backend
-- **FastAPI**: Modern, fast web framework
-- **ChromaDB**: Vector database for embeddings
-- **PyMuPDF (fitz)**: High-quality PDF text extraction
-- **python-docx**: DOCX text extraction
-- **Google Gemini 2.0 Flash**: AI chat generation (primary)
-- **OpenAI API** (optional): For embeddings and chat generation fallback
-- **sentence-transformers** (fallback): Local embeddings model
+## Docker Commands
 
-### Frontend
-- **React**: UI library
-- **Axios**: HTTP client
-- **CSS3**: Modern styling
+**Start services:**
+```bash
+docker-compose up -d
+```
 
-## Notes
+**Stop services:**
+```bash
+docker-compose down
+```
 
-- Documents are processed and stored in a local ChromaDB instance (`backend/chroma_db/`)
-- Conversations are stored in memory (not persisted across server restarts)
-- Uploaded files are temporarily stored in `backend/uploads/` directory
-- The system uses smart query preprocessing to better understand user questions
-- All responses are in English only
-- Each conversation is tied to a specific document for accurate answers
+**View logs:**
+```bash
+docker-compose logs -f
+docker-compose logs -f backend  # Backend only
+docker-compose logs -f frontend # Frontend only
+```
+
+**Rebuild after code changes:**
+```bash
+docker-compose up -d --build
+```
+
+**Reset everything:**
+```bash
+docker-compose down -v
+rm -rf backend/data backend/uploads backend/chroma_db
+docker-compose up -d --build
+```
+
+**Access backend shell:**
+```bash
+docker-compose exec backend bash
+```
+
+## Configuration
+
+### Environment Variables
+
+**Required:**
+- `GOOGLE_API_KEY` - Google Gemini API key for chat responses
+
+**Optional:**
+- `OPENAI_API_KEY` - OpenAI API key for better embeddings (falls back to sentence-transformers)
+
+### Database
+
+- **SQLite**: User accounts, projects, documents, sessions
+- **ChromaDB**: Vector embeddings for semantic search
+
+Data persists in mounted volumes:
+- `backend/data/app.db` - SQLite database
+- `backend/chroma_db/` - Vector store
+- `backend/uploads/` - Uploaded files
+
+## Architecture
+
+### Authentication
+Simple session-based authentication with 30-day expiration. No passwords required (demo setup).
+
+### Document Processing
+1. Upload: Files saved with UUID prefix to avoid conflicts
+2. Extraction: PyMuPDF for PDFs, python-docx for Word documents
+3. Chunking: Smart recursive splitting with overlap
+4. Embedding: OpenAI or sentence-transformers
+5. Storage: ChromaDB with project_id metadata
+
+### RAG Pipeline
+1. User asks question in project context
+2. Query preprocessed and embedded
+3. Vector search across all documents in project
+4. Top chunks retrieved and filtered by relevance
+5. Context + query sent to Gemini 2.0 Flash
+6. Response generated with source attribution
 
 ## Troubleshooting
 
-### Backend Issues
-- Ensure all Python dependencies are installed
-- Check that port 8000 is not in use
-- Verify file permissions for uploads directory
+**Containers won't start:**
+```bash
+docker-compose ps              # Check status
+docker-compose logs -f         # View logs
+docker info                    # Verify Docker is running
+```
 
-### Frontend Issues
-- Ensure Node.js and npm are installed
-- Try clearing npm cache: `npm cache clean --force`
-- Check that port 3000 is not in use
+**Port conflicts:**
+```bash
+# Backend (8000)
+lsof -i :8000
+# Frontend (80)
+lsof -i :80
+```
 
-### Embedding Issues
-- If OpenAI API is not available, sentence-transformers will be used automatically
-- First run may take longer as models are downloaded
-- Ensure `.env` file exists in `backend/` directory with `GOOGLE_API_KEY`
+**Database issues:**
+```bash
+# Reset database
+docker-compose down
+rm -rf backend/data
+docker-compose up -d
+```
 
-### Chat Issues
-- Make sure Gemini API key is set in `.env` file
-- Check backend logs for detailed error messages
-- All responses will be in English regardless of question language
+**Permission errors:**
+```bash
+sudo chown -R $USER:$USER backend/uploads backend/chroma_db backend/data
+```
 
-## License
+**PDF viewer not working:**
+- Ensure backend is serving with `Content-Disposition: inline`
+- Check browser console for CORS errors
+- Verify document exists in database
 
-MIT License - Created by Aylin Kars
+**Session expired:**
+- Sessions last 30 days
+- Login again to create new session
+- Check backend logs for database errors
+
+## Development
+
+**Run without Docker:**
+
+Backend:
+```bash
+cd backend
+python -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
+
+Frontend:
+```bash
+cd frontend
+npm install
+npm start
+```

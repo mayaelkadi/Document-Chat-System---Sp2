@@ -1,13 +1,15 @@
 import os
 import google.generativeai as genai
 from typing import List, Tuple, Dict, Any
+from collections import defaultdict
 from app.services.document_processor import get_document_processor
+from app.models.schemas import SourceReference
 
 class RAGService:
     def __init__(self):
         self._processor = None
         self.google_api_key = os.getenv("GOOGLE_API_KEY")
-        
+
         if self.google_api_key:
             try:
                 genai.configure(api_key=self.google_api_key)
@@ -18,7 +20,7 @@ class RAGService:
                 self.gemini_model = None
         else:
             self.gemini_model = None
-    
+
     @property
     def document_processor(self):
         if self._processor is None:
@@ -30,12 +32,12 @@ class RAGService:
         Generate response using History + Document Context
         """
         context_str = "\n\n---\n\n".join(context_chunks) if context_chunks else "No relevant document section found."
-        
+
         # Build Chat History String for Prompt
         chat_history_str = ""
         # Take last 5 messages to avoid token limit, skipping the very last one (which is the current query)
-        recent_history = history[-6:-1] if len(history) > 1 else [] 
-        
+        recent_history = history[-6:-1] if len(history) > 1 else []
+
         for msg in recent_history:
             role = "User" if msg['role'] == 'user' else "AI"
             chat_history_str += f"{role}: {msg['content']}\n"
@@ -91,8 +93,8 @@ Answer:"""
                     return response.text
                 except Exception as e2:
                     print(f"Gemini Error (retry): {e2}")
-                    return f"⚠️ Error generating response: {str(e2)}"
-        
+                    return f"Error generating response: {str(e2)}"
+
         # 2. OpenAI Fallback
         processor = self.document_processor
         if processor.openai_client:
@@ -110,95 +112,110 @@ Answer:"""
         # 3. No Brain Fallback
         if not context_chunks:
             return "I am in Offline Mode (No AI Key). I can only search specific terms, not chat."
-            
+
         return "Offline Mode - Search Results:\n" + "\n".join(context_chunks[:2])
 
-    def query(self, user_query: str, history: List[Dict[str, str]] = [], document_id: str = None) -> Tuple[str, List[str]]:
+    def query(self, user_query: str, history: List[Dict[str, str]] = [], project_id: int = None) -> Tuple[str, List[str], List[SourceReference]]:
         """
-        Stateful Query Handler
-        document_id: If provided, only search within this specific document
+        Stateful Query Handler.
+        Returns (response_text, legacy_sources, source_references).
+        project_id: If provided, only search within this specific project (all docs in project)
         """
         processor = self.document_processor
-        
+
         # Preprocess query: Remove generic terms that don't help search
-        # If user asks "what does the PDF say?", search for document content instead
         search_query = user_query.lower()
-        
-        # Replace generic PDF/document queries with better search terms
+
         if any(phrase in search_query for phrase in ["what does the pdf say", "what about is pdf", "what is in the pdf", "pdf say", "document say"]):
-            # Try to get any content from documents - use a very generic query
             search_query = "content information text"
         else:
-            # Use original query but remove stop words that might interfere
-            # Keep the original query for semantic search
             search_query = user_query
-        
-        # 2. Search Vector DB
-        # Dynamic Context Limit: Increase window for broad generation tasks and question answering
+
+        # Dynamic Context Limit
         broad_keywords = ['summary', 'summarize', 'overview', 'questions', 'quiz', 'list', 'create', 'generate', 'answer']
         question_keywords = ['what', 'how', 'why', 'when', 'where', 'who', 'explain', 'describe', 'tell']
-        
-        # Increase limit for better context retrieval
+
         if any(k in user_query.lower() for k in broad_keywords):
             limit = 15
         elif any(k in user_query.lower() for k in question_keywords):
             limit = 12
         else:
             limit = 8
-        
-        results = processor.search_documents(search_query, n_results=limit, document_id=document_id)
-        
-        context_chunks = []
-        if results:
-            # Filter out results with very high distance (low similarity)
-            # Keep results with distance < 1.5 (lower is better for cosine distance)
-            context_chunks = [doc for doc, dist in results if dist < 1.5]
-            # If we filtered too much, include some more
-            if len(context_chunks) < 3 and results:
-                context_chunks = [doc for doc, dist in results[:limit]]
-        
-        # If no results found, try a more generic search
-        if not context_chunks:
-            # Try searching with just common words from the query
+
+        # search_documents now returns List[dict] with text, distance, metadata
+        results = processor.search_documents(search_query, n_results=limit, project_id=project_id)
+
+        # Filter by distance
+        filtered = [r for r in results if r["distance"] < 1.5]
+        if len(filtered) < 3 and results:
+            filtered = results[:limit]
+
+        # Fallback: search with meaningful words
+        if not filtered:
             words = [w for w in user_query.lower().split() if len(w) > 3 and w not in ['what', 'does', 'the', 'pdf', 'say', 'about', 'is', 'are', 'can', 'you', 'this', 'that', 'these', 'those']]
             if words:
-                fallback_query = " ".join(words[:5])  # Use first 5 meaningful words
-                fallback_results = processor.search_documents(fallback_query, n_results=8, document_id=document_id)
+                fallback_query = " ".join(words[:5])
+                fallback_results = processor.search_documents(fallback_query, n_results=8, project_id=project_id)
                 if fallback_results:
-                    context_chunks = [doc for doc, dist in fallback_results if dist < 1.5]
-                    if not context_chunks and fallback_results:
-                        context_chunks = [doc for doc, dist in fallback_results[:5]]
-            
-        # If still no results, try to get ANY document content (more chunks for better context)
-        if not context_chunks:
+                    filtered = [r for r in fallback_results if r["distance"] < 1.5]
+                    if not filtered and fallback_results:
+                        filtered = fallback_results[:5]
+
+        # Last resort: get any document content
+        if not filtered:
             try:
-                # Get documents from collection, filtered by document_id if provided
-                if document_id:
-                    # Get only chunks from the specified document
+                if project_id is not None:
                     try:
-                        # Try the $eq operator syntax (newer ChromaDB versions)
                         all_results = processor.collection.get(
-                            where={"document_id": {"$eq": document_id}}
+                            where={"project_id": {"$eq": project_id}},
+                            include=["documents", "metadatas"],
                         )
                     except:
-                        # Fallback to simple equality (older ChromaDB versions)
                         all_results = processor.collection.get(
-                            where={"document_id": document_id}
+                            where={"project_id": project_id},
+                            include=["documents", "metadatas"],
                         )
                 else:
-                    # Get all documents
-                    all_results = processor.collection.get()
-                    
+                    all_results = processor.collection.get(include=["documents", "metadatas"])
+
                 if all_results and all_results.get('documents'):
-                    # Get more chunks as context to improve answer quality
-                    context_chunks = all_results['documents'][:10]
+                    docs = all_results['documents'][:10]
+                    metas = all_results.get('metadatas', [{}] * len(docs))[:10]
+                    filtered = [
+                        {"text": doc, "distance": 0.0, "metadata": meta}
+                        for doc, meta in zip(docs, metas)
+                    ]
             except Exception as e:
                 print(f"Fallback search error: {e}")
-            
-        # 3. Generate Logic
+
+        context_chunks = [r["text"] for r in filtered]
+
+        # Build structured source references
+        doc_groups = defaultdict(lambda: {"filename": "unknown", "pages": set(), "distances": [], "previews": []})
+        for r in filtered:
+            meta = r.get("metadata", {})
+            did = meta.get("document_id", "unknown")
+            doc_groups[did]["filename"] = meta.get("filename", "unknown")
+            doc_groups[did]["pages"].add(meta.get("page_number", 1))
+            doc_groups[did]["distances"].append(r["distance"])
+            doc_groups[did]["previews"].append(r["text"][:200])
+
+        source_references = []
+        for did, info in doc_groups.items():
+            source_references.append(SourceReference(
+                document_id=did,
+                filename=info["filename"],
+                page_numbers=sorted(info["pages"]),
+                relevance_score=round(min(info["distances"]), 4),
+                chunk_preview=info["previews"][0] if info["previews"] else None,
+            ))
+
+        source_references.sort(key=lambda s: s.relevance_score)
+
+        # Generate response
         response = self.generate_response(user_query, context_chunks, history)
-        
-        sources = ["Document"] if context_chunks else ["General Knowledge"]
-        return response, sources
+
+        legacy_sources = [sr.filename for sr in source_references] if source_references else ["General Knowledge"]
+        return response, legacy_sources, source_references
 
 rag_service = RAGService()

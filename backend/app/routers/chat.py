@@ -16,23 +16,20 @@ async def chat(request: ChatRequest):
     try:
         # Get or create conversation ID
         conversation_id = request.conversation_id or str(uuid.uuid4())
-        
+
         if conversation_id not in conversations:
             conversations[conversation_id] = []
-        
-        # Add user message BEFORE querying to include it in history (optional, or pass current separately)
-        # Here we pass the history UP TO this point (excluding current if we want, or including)
-        # Let's include current message in history so RAG sees it as "latest"
+
         current_history = conversations[conversation_id] + [{"role": "user", "content": request.message}]
-        
-        # Get RAG response with History and Document ID
-        response, sources = rag_service.query(
-            request.message, 
+
+        # Get RAG response with History and Project ID
+        response, sources, source_documents = rag_service.query(
+            request.message,
             history=current_history,
-            document_id=request.document_id
+            project_id=request.project_id
         )
-        
-        # Now Append to storage
+
+        # Append to storage
         conversations[conversation_id].append({
             "role": "user",
             "content": request.message
@@ -41,11 +38,12 @@ async def chat(request: ChatRequest):
             "role": "assistant",
             "content": response
         })
-        
+
         return ChatResponse(
             response=response,
             conversation_id=conversation_id,
-            sources=sources
+            sources=sources,
+            source_documents=source_documents,
         )
     except Exception as e:
         print(f"Chat Error: {e}")
@@ -58,4 +56,3 @@ async def get_conversation(conversation_id: str):
     if conversation_id not in conversations:
         return {"messages": []}
     return {"messages": conversations[conversation_id]}
-
