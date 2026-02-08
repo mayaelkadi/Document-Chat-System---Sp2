@@ -73,6 +73,22 @@ Frontend is a static build and doesn't require runtime configuration files. API 
 - **Example**: `LOG_LEVEL=DEBUG`
 - **Note**: Use `DEBUG` for development, `INFO` or higher for production
 
+#### `SESSION_EXPIRY_DAYS`
+- **Description**: Number of days before sessions expire
+- **Type**: Integer
+- **Required**: No
+- **Default**: `30`
+- **Example**: `SESSION_EXPIRY_DAYS=30`
+- **Note**: Users must login again after session expires
+
+#### `DATABASE_URL`
+- **Description**: SQLite database location
+- **Type**: String
+- **Required**: No
+- **Default**: `sqlite:///backend/data/app.db`
+- **Example**: `DATABASE_URL=sqlite:///backend/data/app.db`
+- **Note**: Database is automatically created on first run
+
 ## Configuration File Example
 
 **Complete `.env` file example:**
@@ -87,6 +103,12 @@ OPENAI_API_KEY=sk-abcdefghijklmnopqrstuvwxyz1234567890
 # Optional: Server Configuration
 HOST=0.0.0.0
 PORT=8000
+
+# Optional: Database Configuration
+DATABASE_URL=sqlite:///backend/data/app.db
+
+# Optional: Authentication Configuration
+SESSION_EXPIRY_DAYS=30
 
 # Optional: Logging
 LOG_LEVEL=INFO
@@ -123,8 +145,13 @@ const API_BASE_URL = 'http://127.0.0.1:8000';
 
 **Key parameters:**
 - **Ports**: Backend (8000), Frontend (80)
-- **Volumes**: `uploads/`, `chroma_db/`
+- **Volumes**: `data/` (SQLite database), `uploads/` (documents), `chroma_db/` (vectors)
 - **Environment**: Loaded from `backend/.env`
+
+**Volume Purposes:**
+- `backend/data/`: SQLite database (users, projects, documents, sessions)
+- `backend/uploads/`: Uploaded PDF/DOC/DOCX files
+- `backend/chroma_db/`: Vector embeddings for search
 
 **Customization:**
 - Change port mappings in `ports` section
@@ -152,6 +179,8 @@ GOOGLE_API_KEY=your-dev-key
 LOG_LEVEL=DEBUG
 HOST=127.0.0.1
 PORT=8000
+SESSION_EXPIRY_DAYS=7
+DATABASE_URL=sqlite:///backend/data/app.db
 ```
 
 ### Staging Environment
@@ -161,6 +190,8 @@ GOOGLE_API_KEY=your-staging-key
 LOG_LEVEL=INFO
 HOST=0.0.0.0
 PORT=8000
+SESSION_EXPIRY_DAYS=30
+DATABASE_URL=sqlite:///backend/data/app.db
 ```
 
 ### Production Environment
@@ -171,6 +202,8 @@ OPENAI_API_KEY=your-production-openai-key
 LOG_LEVEL=WARNING
 HOST=0.0.0.0
 PORT=8000
+SESSION_EXPIRY_DAYS=30
+DATABASE_URL=sqlite:///backend/data/app.db
 ```
 
 ## Configuration Validation

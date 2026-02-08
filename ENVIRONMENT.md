@@ -77,6 +77,7 @@ This document describes the system requirements, dependencies, and environment s
 | uvicorn[standard] | >=0.24.0 | ASGI server |
 | python-multipart | >=0.0.6 | File upload support |
 | pydantic | >=2.5.0 | Data validation |
+| sqlalchemy | >=2.0.0 | ORM for database operations |
 | chromadb | >=0.4.18 | Vector database for embeddings |
 | pymupdf | >=1.23.0 | PDF text extraction |
 | python-docx | >=1.1.0 | DOCX text extraction |
@@ -164,6 +165,15 @@ npm install
 
 ## Local Services
 
+### SQLite Database
+- **Purpose**: User accounts, projects, documents, sessions
+- **Type**: Local file-based database
+- **Location**: `backend/data/app.db`
+- **Storage**: Persistent on disk
+- **Setup**: Automatic (database created on first run)
+- **ORM**: SQLAlchemy 2.0+
+- **Schema**: Automatically created by models in `app/models/tables.py`
+
 ### ChromaDB
 - **Purpose**: Vector database for document embeddings
 - **Type**: Local (embedded)
@@ -171,6 +181,7 @@ npm install
 - **Storage**: Persistent on disk
 - **Setup**: Automatic (no manual configuration needed)
 - **Data**: Stored locally, not in cloud
+- **Metadata**: Includes `project_id` for filtering
 
 ## Environment Setup
 

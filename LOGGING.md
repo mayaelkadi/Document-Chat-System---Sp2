@@ -234,7 +234,28 @@ tail -f backend.log
 **Successful requests:**
 ```
 INFO:     "GET /api/health HTTP/1.1" 200 OK
+INFO:     "POST /api/auth/login HTTP/1.1" 200 OK
+INFO:     "GET /api/projects/ HTTP/1.1" 200 OK
 INFO:     "POST /api/chat/ HTTP/1.1" 200 OK
+```
+
+**Authentication events:**
+```
+INFO:     User login: username='john'
+INFO:     Session created: session_id='abc123', expires_at='2026-03-10'
+INFO:     Session validated: user_id=5
+WARNING:  Invalid session: session_id='xyz789'
+ERROR:    Session expired: session_id='def456'
+```
+
+**Project operations:**
+```
+INFO:     Project created: id=10, name='Research Papers', owner=5
+INFO:     Document uploaded: project_id=10, filename='paper.pdf'
+INFO:     Processing document: document_id='uuid123', project_id=10
+INFO:     Document indexed: document_id='uuid123', chunks=42
+ERROR:    Project not found: project_id=99
+ERROR:    Access denied: user_id=3, project_id=10
 ```
 
 **Errors:**
@@ -242,12 +263,16 @@ INFO:     "POST /api/chat/ HTTP/1.1" 200 OK
 ERROR:    API key validation failed
 ERROR:    Document processing failed: FileNotFoundError
 ERROR:    Connection to Gemini API failed
+ERROR:    Database error: IntegrityError
+ERROR:    Session validation failed
 ```
 
 **Warnings:**
 ```
 WARNING:  OpenAI API unavailable, using sentence-transformers
 WARNING:  Large document detected, processing may take longer
+WARNING:  Session expired, authentication required
+WARNING:  Project has no documents
 ```
 
 ### Searching Logs
@@ -279,9 +304,24 @@ docker-compose logs backend | grep -i error
 docker-compose logs backend | grep -i "api key"
 ```
 
+**Check authentication issues:**
+```bash
+docker-compose logs backend | grep -i "session\|login\|auth"
+```
+
+**Check project operations:**
+```bash
+docker-compose logs backend | grep -i "project"
+```
+
 **Check document processing:**
 ```bash
-docker-compose logs backend | grep -i "document"
+docker-compose logs backend | grep -i "document\|upload\|processing"
+```
+
+**Check database operations:**
+```bash
+docker-compose logs backend | grep -i "database\|sqlalchemy"
 ```
 
 ### Frontend Issues
@@ -328,14 +368,23 @@ find /var/log -name "*.log" -mtime +30 -delete
 
 **Never log:**
 - API keys
-- Passwords
+- Passwords (not used in current system)
+- Full session IDs (only partial IDs for debugging)
 - Personal user data
 - Full document content (use summaries)
 
 **Current implementation:**
 - API keys are not logged
+- Session IDs may be logged for debugging (consider security)
 - User queries may be logged (consider privacy)
 - Document content is not logged in full
+- Database queries are not logged in production (use DEBUG level only for development)
+
+**Authentication logging:**
+- Login events: Username logged (no password as system doesn't use passwords)
+- Session creation: Session ID and expiration logged
+- Session validation: User ID logged, not full session details
+- Failed authentication: Log reason but not sensitive details
 
 ### Log Access Control
 

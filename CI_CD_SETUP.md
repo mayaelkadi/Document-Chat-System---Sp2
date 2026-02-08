@@ -116,10 +116,24 @@ Deploys application to environments:
 #### Backend Tests
 
 1. Create `backend/tests/` directory
-2. Add test files (e.g., `test_main.py`)
+2. Add test files (e.g., `test_auth.py`, `test_projects.py`)
 3. Install pytest: `pip install pytest`
 4. Update `requirements.txt` if needed
 5. Pipeline will automatically run tests
+
+**Example test file:**
+```python
+# backend/tests/test_auth.py
+from fastapi.testclient import TestClient
+from app.main import app
+
+client = TestClient(app)
+
+def test_login():
+    response = client.post("/api/auth/login", json={"username": "testuser"})
+    assert response.status_code == 200
+    assert "session_id" in response.json()
+```
 
 #### Frontend Tests
 
@@ -138,6 +152,30 @@ deploy_production:
     # Example: kubectl apply -f k8s/
     # Example: ssh user@host "docker-compose pull && docker-compose up -d"
 ```
+
+**Database Migration Considerations:**
+
+The application now uses SQLite database for user accounts, projects, and sessions. During deployment:
+
+1. **First-time deployment:**
+   - Database tables are created automatically on startup
+   - No manual migration needed
+
+2. **Upgrading from old system:**
+   ```bash
+   # Run migration script after deployment
+   docker-compose exec backend python -m app.migrations.migrate_existing_documents
+   ```
+
+3. **Production deployments:**
+   - Ensure `backend/data/` volume is persistent
+   - Backup database before deployment
+   - Test in staging environment first
+
+**Data Volumes to Persist:**
+- `backend/data/` - SQLite database (users, projects, sessions)
+- `backend/uploads/` - Uploaded documents
+- `backend/chroma_db/` - Vector embeddings
 
 ### Adding More Stages
 

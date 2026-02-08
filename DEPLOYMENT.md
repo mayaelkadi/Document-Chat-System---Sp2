@@ -61,10 +61,16 @@ This document describes how to deploy the Document Chatbot application using Doc
      -p 8000:8000 \
      -e GOOGLE_API_KEY=your_key_here \
      -e OPENAI_API_KEY=your_key_here \
+     -v $(pwd)/data:/app/data \
      -v $(pwd)/uploads:/app/uploads \
      -v $(pwd)/chroma_db:/app/chroma_db \
      document-chatbot-backend:latest
    ```
+
+   **Important volumes:**
+   - `data/`: SQLite database (users, projects, documents, sessions)
+   - `uploads/`: Uploaded PDF/DOC/DOCX files
+   - `chroma_db/`: Vector embeddings
 
 #### Frontend
 
@@ -81,6 +87,38 @@ This document describes how to deploy the Document Chatbot application using Doc
      -p 80:80 \
      document-chatbot-frontend:latest
    ```
+
+## First-Time Setup
+
+### Database Initialization
+
+On first startup, the backend automatically:
+1. Creates `backend/data/` directory
+2. Initializes SQLite database at `backend/data/app.db`
+3. Creates database tables (users, projects, documents, sessions)
+4. No manual setup required
+
+### Migration from Old System
+
+If you have an existing installation without project support:
+
+```bash
+# After starting new version
+docker-compose exec backend python -m app.migrations.migrate_existing_documents
+
+# This script:
+# 1. Creates "Guest" user if no users exist
+# 2. Creates "Default Project" for the Guest user
+# 3. Migrates all existing documents to the Default Project
+# 4. Updates ChromaDB metadata with project_id
+```
+
+### First User Login
+
+1. Navigate to http://localhost
+2. Enter any username (no password required)
+3. User account is created automatically
+4. Session lasts 30 days
 
 ### Method 3: CI/CD Automated Deployment
 
@@ -163,10 +201,16 @@ ssh user@server "docker pull $BACKEND_IMAGE && docker-compose up -d"
 
 ### Backend
 
-Required environment variables:
-
+**Required:**
 - `GOOGLE_API_KEY`: Google Gemini API key (required)
+
+**Optional:**
 - `OPENAI_API_KEY`: OpenAI API key (optional, for embeddings)
+- `SESSION_EXPIRY_DAYS`: Session expiration in days (default: 30)
+- `DATABASE_URL`: SQLite database path (default: sqlite:///backend/data/app.db)
+- `LOG_LEVEL`: Logging level (default: INFO)
+- `HOST`: Server host (default: 0.0.0.0)
+- `PORT`: Server port (default: 8000)
 
 These can be set via:
 - `.env` file in `backend/` directory
@@ -264,13 +308,19 @@ docker-compose up -d
 
 ## Production Considerations
 
-1. **Use environment-specific configuration files**
-2. **Set up proper logging and monitoring**
-3. **Configure backup procedures for ChromaDB data**
-4. **Use secrets management for API keys**
-5. **Set up SSL/TLS certificates**
-6. **Configure firewall rules**
-7. **Set up automated backups**
+1. **Database backups**: Regularly backup `backend/data/app.db` (contains users, projects, sessions)
+2. **Volume persistence**: Ensure all three volumes are persistent:
+   - `backend/data/` - SQLite database
+   - `backend/uploads/` - Uploaded documents
+   - `backend/chroma_db/` - Vector embeddings
+3. **Authentication**: Consider implementing proper password-based auth for production
+4. **Session management**: Monitor and clean expired sessions periodically
+5. **Set up proper logging and monitoring**
+6. **Use secrets management for API keys**
+7. **Set up SSL/TLS certificates**
+8. **Configure firewall rules**
+9. **Set up automated backups**
+10. **Test migration script** before upgrading from old version
 
 ## Support
 

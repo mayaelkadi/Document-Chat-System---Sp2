@@ -133,28 +133,98 @@ services:
 
 ## User Management
 
-This application does not include built-in user management. All users have equal access to all features.
+### Authentication System
 
-**Security considerations:**
+The application uses session-based authentication with username-only login (no passwords required). This is a simple demo authentication system.
+
+**User Creation:**
+- Users are automatically created on first login
+- No password required (username-only)
+- Sessions expire after 30 days
+- Session ID stored in `X-Session-ID` header
+
+**Session Management:**
+```bash
+# View active sessions in database
+docker-compose exec backend python -c "
+from app.models.database import SessionLocal
+from app.models.tables import Session as DBSession
+db = SessionLocal()
+sessions = db.query(DBSession).all()
+for s in sessions:
+    print(f'{s.session_id}: User {s.user_id}, Expires {s.expires_at}')
+"
+```
+
+**User Information:**
+```bash
+# List all users
+docker-compose exec backend python -c "
+from app.models.database import SessionLocal
+from app.models.tables import User
+db = SessionLocal()
+users = db.query(User).all()
+for u in users:
+    print(f'ID: {u.id}, Username: {u.username}')
+"
+```
+
+**Security Considerations:**
 - API keys should be kept secure
-- Consider implementing authentication if deploying to production
+- Username-only auth is for demo purposes only
+- Implement proper authentication for production
 - Use HTTPS in production environments
+- Sessions stored in SQLite database
 - Restrict access to admin endpoints if added
+
+### Project Management
+
+**List all projects:**
+```bash
+docker-compose exec backend python -c "
+from app.models.database import SessionLocal
+from app.models.tables import Project
+db = SessionLocal()
+projects = db.query(Project).all()
+for p in projects:
+    print(f'ID: {p.id}, Name: {p.name}, Owner: {p.created_by}')
+"
+```
+
+**Delete a project:**
+```bash
+docker-compose exec backend python -c "
+from app.models.database import SessionLocal
+from app.models.tables import Project, Document
+db = SessionLocal()
+project_id = 1  # Change this
+project = db.query(Project).filter(Project.id == project_id).first()
+if project:
+    db.query(Document).filter(Document.project_id == project_id).delete()
+    db.delete(project)
+    db.commit()
+    print(f'Deleted project {project_id}')
+"
+```
 
 ## Backup and Restore Procedures
 
 ### Backup
 
 **Important data to backup:**
-1. **ChromaDB data**: `backend/chroma_db/` directory
-2. **Uploaded documents**: `backend/uploads/` directory
-3. **Configuration files**: `backend/.env`
+1. **SQLite database**: `backend/data/app.db` (users, projects, documents, sessions)
+2. **ChromaDB data**: `backend/chroma_db/` directory (vector embeddings)
+3. **Uploaded documents**: `backend/uploads/` directory (PDF/DOC files)
+4. **Configuration files**: `backend/.env`
 
 **Backup script example:**
 ```bash
 #!/bin/bash
 BACKUP_DIR="/backup/document-chatbot-$(date +%Y%m%d)"
 mkdir -p $BACKUP_DIR
+
+# Backup SQLite database
+cp -r backend/data $BACKUP_DIR/
 
 # Backup ChromaDB
 cp -r backend/chroma_db $BACKUP_DIR/
@@ -167,6 +237,7 @@ cp backend/.env $BACKUP_DIR/
 
 # Create archive
 tar -czf $BACKUP_DIR.tar.gz $BACKUP_DIR
+rm -rf $BACKUP_DIR
 ```
 
 ### Restore
@@ -180,13 +251,16 @@ tar -czf $BACKUP_DIR.tar.gz $BACKUP_DIR
    ```bash
    # Extract backup
    tar -xzf backup.tar.gz
-   
+
+   # Restore SQLite database
+   cp -r backup/data backend/
+
    # Restore ChromaDB
    cp -r backup/chroma_db backend/
-   
+
    # Restore uploads
    cp -r backup/uploads backend/
-   
+
    # Restore configuration
    cp backup/.env backend/
    ```
@@ -195,6 +269,20 @@ tar -czf $BACKUP_DIR.tar.gz $BACKUP_DIR
    ```bash
    docker-compose up -d
    ```
+
+### Migration from Old System
+
+If upgrading from the old single-user system to the new project-based system:
+
+```bash
+# Run migration script
+docker-compose exec backend python -m app.migrations.migrate_existing_documents
+
+# This creates:
+# - "Guest" user
+# - "Default Project" containing all existing documents
+# - Updates ChromaDB metadata with project_id
+```
 
 ## System Maintenance
 
@@ -253,6 +341,31 @@ find backend/uploads -type f -mtime +30 -delete
 
 **ChromaDB cleanup:**
 ChromaDB data grows with document uploads. Monitor `backend/chroma_db/` directory size.
+
+**SQLite database maintenance:**
+```bash
+# Check database size
+ls -lh backend/data/app.db
+
+# Vacuum database to reclaim space (after deletions)
+docker-compose exec backend python -c "
+from app.models.database import engine
+with engine.connect() as conn:
+    conn.execute('VACUUM')
+print('Database vacuumed')
+"
+
+# Clean expired sessions
+docker-compose exec backend python -c "
+from app.models.database import SessionLocal
+from app.models.tables import Session as DBSession
+from datetime import datetime
+db = SessionLocal()
+expired = db.query(DBSession).filter(DBSession.expires_at < datetime.utcnow()).delete()
+db.commit()
+print(f'Deleted {expired} expired sessions')
+"
+```
 
 ## Troubleshooting
 
