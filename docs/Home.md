@@ -22,10 +22,10 @@ This documentation is organized according to different user roles and responsibi
 
 Documentation intended for system administrators and operators.
 
-- [Admin Guide Overview](admin-guide/Overview.md)
-- [Installation](admin-guide/Installation.md)
-- [Configuration](admin-guide/Configuration.md)
-- [Logging](admin-guide/Logging.md)
+- [Admin Guide Overview](admin-guide/Overview)
+- [Installation](admin-guide/Installation)
+- [Configuration](admin-guide/Configuration)
+- [Logging](admin-guide/Logging)
 
 ---
 
@@ -33,9 +33,9 @@ Documentation intended for system administrators and operators.
 
 Documentation intended for developers who want to understand, maintain, or extend the system.
 
-- [Developer Guide Overview](developer-guide/Overview.md)
-- [Architecture](developer-guide/Architecture.md)
-- [Conventions](developer-guide/Conventions.md)
+- [Developer Guide Overview](developer-guide/Overview)
+- [Architecture](developer-guide/Architecture)
+- [Conventions](developer-guide/Conventions)
 
 ---
 
@@ -43,7 +43,7 @@ Documentation intended for developers who want to understand, maintain, or exten
 
 Documentation related to security aspects of the project.
 
-- [Security Vulnerability Checks](Security-Vulnerability-Checks.md)
+- [Security Vulnerability Checks](Security-Vulnerability-Checks)
 
 ---
 
@@ -51,14 +51,14 @@ Documentation related to security aspects of the project.
 
 Documentation intended for end users of the system.
 
-- [User Manual](user-manual/Overview.md)
+- [User Manual](user-manual/Overview)
 
 ---
 
 ## Quick Links
 
-- [Use Cases](USE_CASES.md)
-- [Project README](../README.md)
+- [Use Cases](Use-cases)
+- [Project README](README)
 
 ---
 
