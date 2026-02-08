@@ -97,9 +97,9 @@ security_backend:
   script:
     - cd backend
     - echo "Running safety check..."
-    - safety check --file requirements.txt || true
+    - safety check --file requirements.txt
     - echo "Running pip-audit..."
-    - pip-audit --requirement requirements.txt || true
+    - pip-audit --requirement requirements.txt
   allow_failure: true
   only:
     - main
