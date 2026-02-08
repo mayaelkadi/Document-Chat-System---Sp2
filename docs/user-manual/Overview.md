@@ -19,19 +19,11 @@ The system uses RAG (Retrieval-Augmented Generation) to search across all docume
 
 ## Who Should Use This System?
 
-### HR Representatives
-- Upload job descriptions and company policies
-- Share opportunities with students
-- Track document organization by project
-
-[View HR Guide](HR.md)
-
-### Students
-- Browse available opportunities
-- Ask questions about requirements
-- View document details and sources
-
-[View Student Guide](Student.md)
+Anyone who needs to:
+- Organize and manage multiple documents
+- Ask questions about document content
+- Get AI-powered answers with source references
+- Search across multiple documents efficiently
 
 ---
 
@@ -384,15 +376,6 @@ If you encounter problems:
 - **Enter:** Send message (in chat input)
 - **Shift+Enter:** New line (in chat input)
 - **ESC:** Close PDF viewer
-
----
-
-## Role-Specific Guides
-
-For detailed guides specific to your role:
-
-- **HR Representatives:** [View HR Guide](HR.md)
-- **Students:** [View Student Guide](Student.md)
 
 ---
 

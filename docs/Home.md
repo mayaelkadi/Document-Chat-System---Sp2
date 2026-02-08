@@ -51,9 +51,7 @@ Documentation related to security aspects of the project.
 
 Documentation intended for end users of the system.
 
-- [User Manual Overview](user-manual/Overview.md)
-- [User Manual - HR](user-manual/HR.md)
-- [User Manual - Student](user-manual/Student.md)
+- [User Manual](user-manual/Overview.md)
 
 ---
 
