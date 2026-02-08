@@ -25,7 +25,7 @@ if not env_found:
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 import uvicorn
-from app.routers import chat, documents
+from app.routers import chat, documents, imports
 
 app = FastAPI(title="Document Chatbot API", version="1.0.0")
 
@@ -40,6 +40,7 @@ app.add_middleware(
 
 # Include routers
 app.include_router(chat.router, prefix="/api/chat", tags=["chat"])
+app.include_router(imports.router, prefix="/api/documents/import", tags=["import"])
 app.include_router(documents.router, prefix="/api/documents", tags=["documents"])
 
 @app.get("/")

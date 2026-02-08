@@ -253,39 +253,40 @@ class DocumentProcessor:
         
         return document_id
 
-    def search_documents(self, query: str, n_results: int = 5, document_id: str = None) -> List[Tuple[str, float]]:
-        """Search and return (text, distance)
+    def search_documents(self, query: str, n_results: int = 5, document_id: str = None) -> List[dict]:
+        """Search and return list of dicts with text, distance, and metadata.
+        Each dict: {"text": str, "distance": float, "metadata": dict}
         document_id: If provided, only search within this specific document
         """
         try:
             q_emb = self.get_embedding(query)
-            
-            # Build query with optional document_id filter
+
             query_params = {
                 "query_embeddings": [q_emb],
-                "n_results": n_results
+                "n_results": n_results,
+                "include": ["documents", "distances", "metadatas"],
             }
-            
-            # Add document_id filter if provided
-            # ChromaDB where filter syntax - try both formats for compatibility
+
             if document_id:
                 try:
-                    # Try the $eq operator syntax (newer ChromaDB versions)
                     query_params["where"] = {"document_id": {"$eq": document_id}}
                 except:
-                    # Fallback to simple equality (older ChromaDB versions)
                     query_params["where"] = {"document_id": document_id}
-            
+
             results = self.collection.query(**query_params)
-            
-            if not results['documents']:
+
+            if not results['documents'] or not results['documents'][0]:
                 return []
-                
+
             docs = results['documents'][0]
             dists = results['distances'][0] if 'distances' in results else [0.0]*len(docs)
-            
-            return list(zip(docs, dists))
-            
+            metas = results['metadatas'][0] if 'metadatas' in results else [{}]*len(docs)
+
+            return [
+                {"text": doc, "distance": dist, "metadata": meta}
+                for doc, dist, meta in zip(docs, dists, metas)
+            ]
+
         except Exception as e:
             print(f"Search failed: {e}")
             return []
