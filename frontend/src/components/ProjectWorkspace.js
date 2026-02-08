@@ -20,7 +20,8 @@ function ProjectWorkspace({ sessionId, project, onBackToProjects }) {
 
   useEffect(() => {
     fetchProjectDetails();
-  }, [project.id]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project.id, sessionId]);
 
   useEffect(() => {
     scrollToBottom();

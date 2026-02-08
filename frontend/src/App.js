@@ -7,7 +7,6 @@ import './App.css';
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [sessionId, setSessionId] = useState(null);
-  const [username, setUsername] = useState('');
   const [currentView, setCurrentView] = useState('login'); // 'login', 'projects', 'workspace'
   const [currentProject, setCurrentProject] = useState(null);
 
@@ -18,7 +17,6 @@ function App() {
 
     if (storedSessionId && storedUsername) {
       setSessionId(storedSessionId);
-      setUsername(storedUsername);
       setIsAuthenticated(true);
       setCurrentView('projects');
     }
@@ -26,7 +24,6 @@ function App() {
 
   const handleLoginSuccess = (loginData) => {
     setSessionId(loginData.session_id);
-    setUsername(loginData.username);
     setIsAuthenticated(true);
     setCurrentView('projects');
   };
@@ -36,7 +33,6 @@ function App() {
     localStorage.removeItem('username');
     localStorage.removeItem('userId');
     setSessionId(null);
-    setUsername('');
     setIsAuthenticated(false);
     setCurrentView('login');
     setCurrentProject(null);

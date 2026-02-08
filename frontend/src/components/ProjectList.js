@@ -18,7 +18,8 @@ function ProjectList({ sessionId, onSelectProject, onLogout }) {
 
   useEffect(() => {
     fetchProjects();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId]);
 
   const fetchProjects = async () => {
     setLoading(true);
