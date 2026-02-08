@@ -104,8 +104,6 @@ The left sidebar shows all documents in the current project:
 - Number of chunks (processed segments)
 - Upload date
 
-Note: Documents cannot be deleted individually. Delete the entire project to remove all documents.
-
 ## 6. Navigation
 
 ### 6.1 Returning to Project List

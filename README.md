@@ -145,8 +145,6 @@ This creates a "Guest" user and "Default Project" with your existing documents.
 - `GET /api/projects/` - List user's projects
 - `POST /api/projects/` - Create project (supports bulk upload)
 - `GET /api/projects/{id}` - Get project details
-- `PUT /api/projects/{id}` - Update project
-- `DELETE /api/projects/{id}` - Delete project
 
 ### Chat
 - `POST /api/chat/` - Send message (searches all docs in project)

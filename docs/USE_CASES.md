@@ -161,40 +161,7 @@
 
 ---
 
-## UC11 — Update Project
-**Actor:** User
-**Preconditions:** User owns or has access to a project.
-**Flow:**
-1. User edits project name or description.
-2. Frontend sends update request.
-3. Backend validates ownership.
-4. Backend updates project in database.
-5. Frontend confirms update.
-
-**Postcondition:** Project metadata is updated.
-
----
-
-## UC12 — Delete Project
-**Actor:** User
-**Preconditions:** User owns a project.
-**Flow:**
-1. User clicks delete project button.
-2. Frontend shows confirmation dialog.
-3. User confirms deletion.
-4. Backend validates ownership.
-5. Backend deletes:
-   - All documents from database
-   - All ChromaDB vectors for project
-   - All uploaded files
-   - Project record
-6. Frontend removes project from list.
-
-**Postcondition:** Project and all associated data are permanently deleted.
-
----
-
-## UC13 — View Conversation History
+## UC11 — View Conversation History
 **Actor:** User
 **Preconditions:** User has asked questions in a project.
 **Flow:**
@@ -208,7 +175,7 @@
 
 ---
 
-## UC14 — Generate Questions from Documents
+## UC12 — Generate Questions from Documents
 **Actor:** User
 **Preconditions:** Project has documents.
 **Flow:**

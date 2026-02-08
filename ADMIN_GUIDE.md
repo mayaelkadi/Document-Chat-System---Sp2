@@ -191,22 +191,6 @@ for p in projects:
 "
 ```
 
-**Delete a project:**
-```bash
-docker-compose exec backend python -c "
-from app.models.database import SessionLocal
-from app.models.tables import Project, Document
-db = SessionLocal()
-project_id = 1  # Change this
-project = db.query(Project).filter(Project.id == project_id).first()
-if project:
-    db.query(Document).filter(Document.project_id == project_id).delete()
-    db.delete(project)
-    db.commit()
-    print(f'Deleted project {project_id}')
-"
-```
-
 ## Backup and Restore Procedures
 
 ### Backup
