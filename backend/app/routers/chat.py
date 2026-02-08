@@ -22,11 +22,11 @@ async def chat(request: ChatRequest):
 
         current_history = conversations[conversation_id] + [{"role": "user", "content": request.message}]
 
-        # Get RAG response with History and Document ID
+        # Get RAG response with History and Project ID
         response, sources, source_documents = rag_service.query(
             request.message,
             history=current_history,
-            document_id=request.document_id
+            project_id=request.project_id
         )
 
         # Append to storage

@@ -25,9 +25,17 @@ if not env_found:
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 import uvicorn
-from app.routers import chat, documents, imports
+from app.routers import chat, documents, imports, auth, projects
+from app.models.database import init_db
 
 app = FastAPI(title="Document Chatbot API", version="1.0.0")
+
+# Initialize database on startup
+@app.on_event("startup")
+async def startup_event():
+    print("Initializing database...")
+    init_db()
+    print("Database initialized successfully")
 
 # CORS
 app.add_middleware(
@@ -39,6 +47,8 @@ app.add_middleware(
 )
 
 # Include routers
+app.include_router(auth.router, tags=["auth"])
+app.include_router(projects.router, tags=["projects"])
 app.include_router(chat.router, prefix="/api/chat", tags=["chat"])
 app.include_router(imports.router, prefix="/api/documents/import", tags=["import"])
 app.include_router(documents.router, prefix="/api/documents", tags=["documents"])

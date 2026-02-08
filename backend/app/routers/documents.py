@@ -1,14 +1,23 @@
-from fastapi import APIRouter, UploadFile, File, HTTPException, Query
+from fastapi import APIRouter, UploadFile, File, HTTPException, Query, Depends
 from fastapi.responses import FileResponse
 from pathlib import Path
 import shutil
 from typing import Optional
 from collections import defaultdict
+import logging
+from sqlalchemy.orm import Session
 
 from app.models.schemas import UploadResponse, DocumentInfo, DocumentListResponse
+from app.models.database import get_db
+from app.models.tables import Document
 from app.services.document_processor import get_document_processor
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
+
+# Use absolute path to uploads directory
+BACKEND_DIR = Path(__file__).parent.parent.parent
+UPLOAD_DIR = BACKEND_DIR / "uploads"
 
 ALLOWED_EXTENSIONS = {'.pdf', '.doc', '.docx'}
 
@@ -26,9 +35,10 @@ async def upload_document(file: UploadFile = File(...)):
 
     upload_path = None
     try:
-        # Save uploaded file temporarily (in backend/uploads directory)
-        upload_path = Path("uploads") / file.filename
+        # Save uploaded file (in backend/uploads directory)
+        upload_path = UPLOAD_DIR / file.filename
         upload_path.parent.mkdir(exist_ok=True, parents=True)
+        logger.info(f"Uploading file: {file.filename} to {upload_path}")
 
         with open(upload_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
@@ -90,7 +100,7 @@ async def list_documents(
 
         documents = []
         for doc_id, info in doc_map.items():
-            upload_path = Path("uploads") / info["filename"]
+            upload_path = UPLOAD_DIR / info["filename"]
             file_size = upload_path.stat().st_size if upload_path.exists() else None
 
             documents.append(DocumentInfo(
@@ -123,34 +133,62 @@ async def list_documents(
 
 
 @router.get("/{document_id}/file")
-async def get_document_file(document_id: str):
+async def get_document_file(document_id: str, db: Session = Depends(get_db)):
     """Serve the original uploaded file for viewing"""
     try:
-        processor = get_document_processor()
+        logger.info(f"Serving file for document_id: {document_id}")
 
-        try:
-            results = processor.collection.get(
-                where={"document_id": {"$eq": document_id}},
-                include=["metadatas"],
-                limit=1,
-            )
-        except:
-            results = processor.collection.get(
-                where={"document_id": document_id},
-                include=["metadatas"],
-                limit=1,
-            )
+        # First, check if document exists in database (new system)
+        doc = db.query(Document).filter(Document.document_id == document_id).first()
 
-        if not results or not results.get("metadatas") or not results["metadatas"]:
-            raise HTTPException(status_code=404, detail="Document not found")
+        if doc:
+            # Document found in database - use stored file_path
+            file_path = Path(doc.file_path)
+            filename = doc.filename
+            logger.info(f"Found document in database. File path: {file_path}")
+        else:
+            # Fallback to ChromaDB metadata (old system or migrated docs)
+            logger.info(f"Document not in database, checking ChromaDB metadata")
+            processor = get_document_processor()
 
-        filename = results["metadatas"][0].get("filename", "")
-        if not filename:
-            raise HTTPException(status_code=404, detail="Filename not found in metadata")
+            try:
+                results = processor.collection.get(
+                    where={"document_id": {"$eq": document_id}},
+                    include=["metadatas"],
+                    limit=1,
+                )
+            except:
+                results = processor.collection.get(
+                    where={"document_id": document_id},
+                    include=["metadatas"],
+                    limit=1,
+                )
 
-        file_path = Path("uploads") / filename
+            if not results or not results.get("metadatas") or not results["metadatas"]:
+                logger.error(f"Document not found in database or ChromaDB: {document_id}")
+                raise HTTPException(status_code=404, detail="Document not found")
+
+            filename = results["metadatas"][0].get("filename", "")
+            if not filename:
+                logger.error(f"Filename not found in metadata for document_id: {document_id}")
+                raise HTTPException(status_code=404, detail="Filename not found in metadata")
+
+            # Try to find the file - check multiple possible locations
+            file_path = UPLOAD_DIR / filename
+
+            # If not found with original name, try with UUID prefix
+            if not file_path.exists():
+                # Look for files that end with the original filename
+                possible_files = list(UPLOAD_DIR.glob(f"*_{filename}"))
+                if possible_files:
+                    file_path = possible_files[0]
+                    logger.info(f"Found file with UUID prefix: {file_path}")
+
         if not file_path.exists():
-            raise HTTPException(status_code=404, detail="File not found on disk")
+            logger.error(f"File not found on disk: {file_path}")
+            # List files in upload directory for debugging
+            logger.error(f"Files in upload directory: {list(UPLOAD_DIR.glob('*'))}")
+            raise HTTPException(status_code=404, detail=f"File not found on disk: {file_path.name}")
 
         media_types = {
             ".pdf": "application/pdf",
@@ -159,12 +197,26 @@ async def get_document_file(document_id: str):
         }
         media_type = media_types.get(file_path.suffix.lower(), "application/octet-stream")
 
-        return FileResponse(
-            path=str(file_path),
-            media_type=media_type,
-            filename=filename,
-        )
+        # For PDFs, we want inline display, not download
+        if file_path.suffix.lower() == '.pdf':
+            return FileResponse(
+                path=str(file_path),
+                media_type=media_type,
+                headers={
+                    "Content-Disposition": f"inline; filename={filename}",
+                    "Access-Control-Allow-Origin": "*",
+                    "Access-Control-Allow-Methods": "GET, OPTIONS",
+                    "Access-Control-Allow-Headers": "Content-Type"
+                }
+            )
+        else:
+            return FileResponse(
+                path=str(file_path),
+                media_type=media_type,
+                filename=filename,
+            )
     except HTTPException:
         raise
     except Exception as e:
+        logger.error(f"Error serving file: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Error serving file: {str(e)}")

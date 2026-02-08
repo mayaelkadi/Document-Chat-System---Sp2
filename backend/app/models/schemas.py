@@ -10,7 +10,7 @@ class ChatMessage(BaseModel):
 class ChatRequest(BaseModel):
     message: str
     conversation_id: Optional[str] = None
-    document_id: Optional[str] = None  # Filter queries to specific document
+    project_id: Optional[int] = None  # Filter queries to specific project (searches all docs in project)
 
 
 class SourceReference(BaseModel):
@@ -67,3 +67,56 @@ class ImportResponse(BaseModel):
     failed: int
     errors: List[str]
     document_ids: List[str]
+
+
+# Authentication schemas
+class LoginRequest(BaseModel):
+    username: str
+
+
+class LoginResponse(BaseModel):
+    session_id: str
+    username: str
+    user_id: int
+
+
+class UserInfo(BaseModel):
+    id: int
+    username: str
+    created_at: str
+
+
+# Project schemas
+class ProjectCreate(BaseModel):
+    name: str
+    description: Optional[str] = None
+
+
+class ProjectUpdate(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+
+
+class ProjectInfo(BaseModel):
+    id: int
+    name: str
+    description: Optional[str] = None
+    created_by: int
+    created_at: str
+    updated_at: str
+    document_count: int
+
+
+class ProjectDetail(BaseModel):
+    id: int
+    name: str
+    description: Optional[str] = None
+    created_by: int
+    created_at: str
+    updated_at: str
+    documents: List[DocumentInfo]
+
+
+class ProjectListResponse(BaseModel):
+    projects: List[ProjectInfo]
+    total: int

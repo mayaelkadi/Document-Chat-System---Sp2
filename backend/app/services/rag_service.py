@@ -115,11 +115,11 @@ Answer:"""
 
         return "Offline Mode - Search Results:\n" + "\n".join(context_chunks[:2])
 
-    def query(self, user_query: str, history: List[Dict[str, str]] = [], document_id: str = None) -> Tuple[str, List[str], List[SourceReference]]:
+    def query(self, user_query: str, history: List[Dict[str, str]] = [], project_id: int = None) -> Tuple[str, List[str], List[SourceReference]]:
         """
         Stateful Query Handler.
         Returns (response_text, legacy_sources, source_references).
-        document_id: If provided, only search within this specific document
+        project_id: If provided, only search within this specific project (all docs in project)
         """
         processor = self.document_processor
 
@@ -143,7 +143,7 @@ Answer:"""
             limit = 8
 
         # search_documents now returns List[dict] with text, distance, metadata
-        results = processor.search_documents(search_query, n_results=limit, document_id=document_id)
+        results = processor.search_documents(search_query, n_results=limit, project_id=project_id)
 
         # Filter by distance
         filtered = [r for r in results if r["distance"] < 1.5]
@@ -155,7 +155,7 @@ Answer:"""
             words = [w for w in user_query.lower().split() if len(w) > 3 and w not in ['what', 'does', 'the', 'pdf', 'say', 'about', 'is', 'are', 'can', 'you', 'this', 'that', 'these', 'those']]
             if words:
                 fallback_query = " ".join(words[:5])
-                fallback_results = processor.search_documents(fallback_query, n_results=8, document_id=document_id)
+                fallback_results = processor.search_documents(fallback_query, n_results=8, project_id=project_id)
                 if fallback_results:
                     filtered = [r for r in fallback_results if r["distance"] < 1.5]
                     if not filtered and fallback_results:
@@ -164,15 +164,15 @@ Answer:"""
         # Last resort: get any document content
         if not filtered:
             try:
-                if document_id:
+                if project_id is not None:
                     try:
                         all_results = processor.collection.get(
-                            where={"document_id": {"$eq": document_id}},
+                            where={"project_id": {"$eq": project_id}},
                             include=["documents", "metadatas"],
                         )
                     except:
                         all_results = processor.collection.get(
-                            where={"document_id": document_id},
+                            where={"project_id": project_id},
                             include=["documents", "metadatas"],
                         )
                 else:

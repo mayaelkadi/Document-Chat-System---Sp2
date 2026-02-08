@@ -4,6 +4,9 @@ from app.services.document_processor import get_document_processor
 from app.services.importers.registry import get_importer
 from app.services.importers.base import ImportResult
 
+# Use absolute path to uploads directory
+BACKEND_DIR = Path(__file__).parent.parent.parent
+UPLOAD_DIR = BACKEND_DIR / "uploads"
 
 ALLOWED_EXTENSIONS = {'.pdf', '.doc', '.docx'}
 
@@ -44,7 +47,7 @@ def run_import(source_type: str, config: dict, document_ids: Optional[List[str]]
                 failed += 1
                 continue
 
-            upload_path = Path("uploads") / imported_doc.filename
+            upload_path = UPLOAD_DIR / imported_doc.filename
             upload_path.parent.mkdir(exist_ok=True, parents=True)
             upload_path.write_bytes(imported_doc.content)
 

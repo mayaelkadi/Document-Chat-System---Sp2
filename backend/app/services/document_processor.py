@@ -40,15 +40,19 @@ class DocumentProcessor:
     def __init__(self):
         if not CHROMADB_AVAILABLE:
             raise ImportError("ChromaDB is required. Install it with: pip install chromadb")
-        
+
+        # Use absolute path to chroma_db directory
+        backend_dir = Path(__file__).parent.parent.parent
+        chroma_db_path = backend_dir / "chroma_db"
+
         # Initialize ChromaDB
         try:
-            self.client = chromadb.PersistentClient(path="./chroma_db")
+            self.client = chromadb.PersistentClient(path=str(chroma_db_path))
         except AttributeError:
              from chromadb.config import Settings
              self.client = chromadb.Client(Settings(
                  chroma_db_impl="duckdb+parquet",
-                 persist_directory="./chroma_db"
+                 persist_directory=str(chroma_db_path)
              ))
              
         self.collection = self.client.get_or_create_collection(name="documents")
@@ -189,34 +193,35 @@ class DocumentProcessor:
             
         return chunks
 
-    def process_document(self, file_path: Path, filename: str) -> str:
-        document_id = str(uuid.uuid4())
-        
+    def process_document(self, file_path: Path, filename: str, document_id: str = None, project_id: int = None) -> str:
+        if document_id is None:
+            document_id = str(uuid.uuid4())
+
         pages_data = None
         text = ""
-        
+
         if filename.endswith('.pdf'):
             text, pages_data = self.extract_text_from_pdf(file_path)
         elif filename.endswith(('.doc', '.docx')):
             text = self.extract_text_from_docx(file_path)
             pages_data = [(1, text)]
-            
+
         if not text.strip():
             raise ValueError("Empty document")
-            
+
         # Store pages for page-based queries (e.g. "what is on page 5")
         if not hasattr(self, '_document_pages'): self._document_pages = {}
         self._document_pages[document_id] = pages_data
-        
+
         # Smart Chunking
         chunks = self.recursive_chunk_text(text)
-        
+
         # Prepare for DB
         embeddings = []
         ids = []
         metadatas = []
         docs = []
-        
+
         for i, chunk in enumerate(chunks):
             # Try to map chunk back to page number (heuristic)
             page_num = 1
@@ -229,34 +234,41 @@ class DocumentProcessor:
                         if snippet in p_text:
                             page_num = p_num
                             break
-            
+
             emb = self.get_embedding(chunk)
             chunk_id = f"{document_id}_{i}"
-            
-            embeddings.append(emb)
-            ids.append(chunk_id)
-            metadatas.append({
+
+            metadata = {
                 "document_id": document_id,
                 "filename": filename,
                 "chunk_index": i,
                 "page_number": page_num,
                 "upload_date": datetime.now().isoformat()
-            })
+            }
+
+            # Add project_id to metadata if provided
+            if project_id is not None:
+                metadata["project_id"] = project_id
+
+            embeddings.append(emb)
+            ids.append(chunk_id)
+            metadatas.append(metadata)
             docs.append(chunk)
-            
+
         self.collection.add(
             embeddings=embeddings,
             ids=ids,
             metadatas=metadatas,
             documents=docs
         )
-        
+
         return document_id
 
-    def search_documents(self, query: str, n_results: int = 5, document_id: str = None) -> List[dict]:
+    def search_documents(self, query: str, n_results: int = 5, document_id: str = None, project_id: int = None) -> List[dict]:
         """Search and return list of dicts with text, distance, and metadata.
         Each dict: {"text": str, "distance": float, "metadata": dict}
         document_id: If provided, only search within this specific document
+        project_id: If provided, only search within this specific project (all docs in project)
         """
         try:
             q_emb = self.get_embedding(query)
@@ -267,11 +279,17 @@ class DocumentProcessor:
                 "include": ["documents", "distances", "metadatas"],
             }
 
+            # Filter by document_id or project_id
             if document_id:
                 try:
                     query_params["where"] = {"document_id": {"$eq": document_id}}
                 except:
                     query_params["where"] = {"document_id": document_id}
+            elif project_id is not None:
+                try:
+                    query_params["where"] = {"project_id": {"$eq": project_id}}
+                except:
+                    query_params["where"] = {"project_id": project_id}
 
             results = self.collection.query(**query_params)
 
@@ -290,6 +308,39 @@ class DocumentProcessor:
         except Exception as e:
             print(f"Search failed: {e}")
             return []
+
+    def delete_document(self, document_id: str):
+        """Delete all chunks for a specific document from ChromaDB"""
+        try:
+            # Get all chunk IDs for this document
+            results = self.collection.get(
+                where={"document_id": document_id},
+                include=["metadatas"]
+            )
+
+            if results and results['ids']:
+                self.collection.delete(ids=results['ids'])
+                print(f"Deleted {len(results['ids'])} chunks for document {document_id}")
+
+            # Remove from in-memory pages cache
+            if hasattr(self, '_document_pages') and document_id in self._document_pages:
+                del self._document_pages[document_id]
+
+        except Exception as e:
+            print(f"Failed to delete document {document_id}: {e}")
+            raise
+
+    def get_document_chunk_count(self, document_id: str) -> int:
+        """Get the number of chunks for a specific document"""
+        try:
+            results = self.collection.get(
+                where={"document_id": document_id},
+                include=[]
+            )
+            return len(results['ids']) if results and results['ids'] else 0
+        except Exception as e:
+            print(f"Failed to get chunk count for document {document_id}: {e}")
+            return 0
 
 # Singleton
 document_processor = DocumentProcessor()
