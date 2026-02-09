@@ -199,11 +199,16 @@ async def get_document_file(document_id: str, db: Session = Depends(get_db)):
 
         # For PDFs, we want inline display, not download
         if file_path.suffix.lower() == '.pdf':
+            # Encode filename for Content-Disposition header (RFC 5987)
+            # Use ASCII-safe fallback and UTF-8 encoded filename
+            import urllib.parse
+            encoded_filename = urllib.parse.quote(filename)
+
             return FileResponse(
                 path=str(file_path),
                 media_type=media_type,
                 headers={
-                    "Content-Disposition": f"inline; filename={filename}",
+                    "Content-Disposition": f"inline; filename*=UTF-8''{encoded_filename}",
                     "Access-Control-Allow-Origin": "*",
                     "Access-Control-Allow-Methods": "GET, OPTIONS",
                     "Access-Control-Allow-Headers": "Content-Type"
